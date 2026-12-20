@@ -1,0 +1,25 @@
+workflows:
+  ddz-ios-build:
+    name: DDZ iOS Build
+    max_build_duration: 15
+    instance_type: mac_mini_m1
+    environment:
+      xcode: latest
+    triggering:
+      events: []
+    scripts:
+      - name: Build unsigned IPA
+        script: |
+          cd $CM_BUILD_DIR/DDZ.swiftpm
+          xcodebuild -scheme DDZ -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+          APP=$(find build/Build/Products -name "DDZ.app" -path "*iphoneos*" | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          mkdir -p "$CM_BUILD_DIR/Payload"
+          cp -R "$APP" "$CM_BUILD_DIR/Payload/DDZ.app"
+          cd "$CM_BUILD_DIR"
+          rm -f ddz-unsigned.ipa
+          zip -r -q ddz-unsigned.ipa Payload
+          unzip -l ddz-unsigned.ipa | head -10
+    artifacts:
+      - ddz-unsigned.ipa
