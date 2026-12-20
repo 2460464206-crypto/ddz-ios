@@ -1,0 +1,50 @@
+name: Build iOS App (cloud Mac)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'DDZ.swiftpm/**'
+      - '.github/workflows/build-ios.yml'
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build (unsigned)
+        run: |
+          cd DDZ.swiftpm
+          xcodebuild -scheme DDZ \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tail -40
+
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find DDZ.swiftpm/build/Build/Products -name "DDZ.app" -path "*iphoneos*" | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/DDZ.app
+          zip -r -q "DDZ-iOS-unsigned.ipa" Payload
+          unzip -l "DDZ-iOS-unsigned.ipa" | head -20
+          mkdir -p out
+          mv DDZ-iOS-unsigned.ipa out/
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DDZ-iOS-unsigned
+          path: out/DDZ-iOS-unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error
